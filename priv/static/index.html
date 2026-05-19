@@ -1,0 +1,1229 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monte Carlo Weather Simulator | Elixir & Python</title>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Leaflet CSS for Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    
+    <style>
+        :root {
+            --bg-color: #080911;
+            --card-bg: rgba(20, 24, 45, 0.6);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --accent-primary: #6366f1; /* Indigo */
+            --accent-secondary: #a855f7; /* Purple */
+            --accent-glow: rgba(99, 102, 241, 0.15);
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
+            --text-glow: 0 0 10px rgba(99, 102, 241, 0.5);
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(99, 102, 241, 0.08) 0%, transparent 40%),
+                radial-gradient(circle at 80% 80%, rgba(168, 85, 247, 0.08) 0%, transparent 40%);
+            color: var(--text-main);
+            min-height: 100vh;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            background: rgba(12, 14, 27, 0.8);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--card-border);
+            padding: 1.25rem 2rem;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header-title-container {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .header-logo {
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 1.2rem;
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.4);
+        }
+
+        .header-title {
+            font-family: 'Outfit', sans-serif;
+            font-weight: 700;
+            font-size: 1.5rem;
+            background: linear-gradient(to right, #ffffff, #a5b4fc);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .header-subtitle {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-top: 0.1rem;
+        }
+
+        .tech-badge {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--card-border);
+            padding: 0.4rem 0.8rem;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+        }
+
+        .tech-badge span.elixir {
+            color: #bd93f9;
+            font-weight: 600;
+        }
+
+        .tech-badge span.python {
+            color: #ffb86c;
+            font-weight: 600;
+        }
+
+        main {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1.5rem;
+            padding: 2rem;
+            max-width: 1600px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        @media (min-width: 1024px) {
+            main {
+                grid-template-columns: 450px 1fr;
+            }
+        }
+
+        .glass-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            padding: 1.5rem;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .glass-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at top right, rgba(255, 255, 255, 0.03), transparent 50%);
+            pointer-events: none;
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            padding-bottom: 0.75rem;
+        }
+
+        .card-header i {
+            color: var(--accent-primary);
+            font-size: 1.25rem;
+        }
+
+        .card-header h2 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.2rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        /* Controls UI */
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        label {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            font-weight: 500;
+            letter-spacing: 0.5px;
+        }
+
+        select, input {
+            background: rgba(12, 15, 30, 0.8);
+            border: 1px solid var(--card-border);
+            padding: 0.85rem 1rem;
+            border-radius: 12px;
+            color: white;
+            font-family: inherit;
+            font-size: 0.95rem;
+            outline: none;
+            transition: var(--transition);
+            width: 100%;
+        }
+
+        select:focus, input:focus {
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 10px rgba(99, 102, 241, 0.2);
+        }
+
+        .radio-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 0.5rem;
+        }
+
+        .radio-btn {
+            background: rgba(12, 15, 30, 0.8);
+            border: 1px solid var(--card-border);
+            border-radius: 12px;
+            padding: 0.75rem;
+            color: var(--text-muted);
+            text-align: center;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 600;
+            transition: var(--transition);
+        }
+
+        .radio-btn:hover {
+            border-color: rgba(99, 102, 241, 0.5);
+            color: var(--text-main);
+        }
+
+        .radio-btn.active {
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            border-color: transparent;
+            color: white;
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            border: none;
+            color: white;
+            font-family: 'Outfit', sans-serif;
+            font-weight: 600;
+            font-size: 1rem;
+            padding: 1rem;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            box-shadow: 0 4px 20px rgba(99, 102, 241, 0.4);
+            margin-top: 0.5rem;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 25px rgba(99, 102, 241, 0.6);
+        }
+
+        .btn-primary:active {
+            transform: translateY(0);
+        }
+
+        .btn-primary:disabled {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-muted);
+            cursor: not-allowed;
+            box-shadow: none;
+            transform: none;
+        }
+
+        /* Map UI */
+        #map {
+            height: 320px;
+            border-radius: 16px;
+            border: 1px solid var(--card-border);
+            overflow: hidden;
+            z-index: 1;
+        }
+
+        /* Weather Output UI */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1.5rem;
+        }
+
+        @media (min-width: 768px) {
+            .dashboard-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .dashboard-full {
+                grid-column: span 2;
+            }
+        }
+
+        .stat-card-row {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1rem;
+        }
+
+        @media (min-width: 640px) {
+            .stat-card-row {
+                grid-template-columns: repeat(4, 1fr);
+            }
+        }
+
+        .stat-card {
+            background: rgba(12, 15, 30, 0.5);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+            position: relative;
+            transition: var(--transition);
+        }
+
+        .stat-card:hover {
+            border-color: rgba(99, 102, 241, 0.3);
+            background: rgba(12, 15, 30, 0.7);
+        }
+
+        .stat-card-icon {
+            position: absolute;
+            top: 0.8rem;
+            right: 0.8rem;
+            color: var(--text-muted);
+            opacity: 0.15;
+            font-size: 1.8rem;
+        }
+
+        .stat-card-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            font-weight: 600;
+        }
+
+        .stat-card-value {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.6rem;
+            font-weight: 700;
+        }
+
+        .stat-card-unit {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            font-weight: 400;
+        }
+
+        .temp-glow {
+            color: #f87171;
+            text-shadow: 0 0 10px rgba(248, 113, 113, 0.2);
+        }
+
+        .humidity-glow {
+            color: #60a5fa;
+            text-shadow: 0 0 10px rgba(96, 165, 250, 0.2);
+        }
+
+        .rain-glow {
+            color: #34d399;
+            text-shadow: 0 0 10px rgba(52, 211, 153, 0.2);
+        }
+
+        .sim-glow {
+            color: #fbbf24;
+            text-shadow: 0 0 10px rgba(251, 191, 36, 0.2);
+        }
+
+        .chart-container {
+            background: rgba(12, 15, 30, 0.4);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 1.25rem;
+            height: 380px;
+            position: relative;
+        }
+
+        /* History List UI */
+        .history-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+            max-height: 280px;
+            overflow-y: auto;
+            padding-right: 0.25rem;
+        }
+
+        .history-list::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .history-list::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .history-list::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+
+        .history-item {
+            background: rgba(12, 15, 30, 0.4);
+            border: 1px solid var(--card-border);
+            border-radius: 12px;
+            padding: 0.85rem 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .history-item:hover {
+            border-color: var(--accent-primary);
+            background: rgba(12, 15, 30, 0.7);
+            transform: translateX(3px);
+        }
+
+        .history-city-info {
+            display: flex;
+            flex-direction: column;
+            gap: 0.2rem;
+        }
+
+        .history-city-name {
+            font-weight: 600;
+            font-size: 0.95rem;
+        }
+
+        .history-city-meta {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .history-results {
+            text-align: right;
+            display: flex;
+            flex-direction: column;
+            gap: 0.2rem;
+        }
+
+        .history-temp {
+            font-family: 'Outfit', sans-serif;
+            font-weight: 700;
+            font-size: 1rem;
+            color: var(--accent-primary);
+        }
+
+        .history-rain {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        /* Loading UI */
+        .loader-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(8, 9, 17, 0.8);
+            backdrop-filter: blur(8px);
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1.5rem;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+            border-radius: 20px;
+        }
+
+        .loader-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid rgba(99, 102, 241, 0.1);
+            border-left-color: var(--accent-primary);
+            border-right-color: var(--accent-secondary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            filter: drop-shadow(0 0 10px rgba(99, 102, 241, 0.4));
+        }
+
+        @keyframes spin {
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        .loading-text {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: white;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+        }
+
+        .loading-subtext {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            font-weight: 400;
+        }
+
+        /* Leaflet popup overrides */
+        .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+            background: rgba(12, 15, 30, 0.9) !important;
+            color: white !important;
+            border: 1px solid var(--card-border) !important;
+            backdrop-filter: blur(10px);
+            border-radius: 12px !important;
+        }
+        
+        .leaflet-popup-content h3 {
+            font-family: 'Outfit', sans-serif;
+            margin-bottom: 4px;
+        }
+        
+        .leaflet-popup-content p {
+            color: var(--text-muted);
+            font-size: 0.8rem;
+        }
+
+        footer {
+            margin-top: auto;
+            border-top: 1px solid var(--card-border);
+            padding: 1.5rem 2rem;
+            background: rgba(12, 14, 27, 0.9);
+            text-align: center;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            align-items: center;
+            justify-content: center;
+        }
+
+        @media (min-width: 768px) {
+            footer {
+                flex-direction: row;
+                justify-content: space-between;
+            }
+        }
+
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1rem;
+            height: 100%;
+            min-height: 400px;
+            color: var(--text-muted);
+            text-align: center;
+            padding: 3rem;
+        }
+
+        .empty-state i {
+            font-size: 3.5rem;
+            opacity: 0.2;
+            color: var(--accent-primary);
+        }
+
+        .empty-state h3 {
+            font-family: 'Outfit', sans-serif;
+            color: white;
+            font-size: 1.3rem;
+        }
+
+        /* Custom Scrollbars */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg-color);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 4px;
+            transition: var(--transition);
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(99, 102, 241, 0.3);
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="header-title-container">
+            <div class="header-logo">
+                <i class="fa-solid fa-cloud-bolt"></i>
+            </div>
+            <div>
+                <h1 class="header-title">Monte Carlo Weather Forecast</h1>
+                <div class="header-subtitle">Статистическа симулация за метеорологично прогнозиране</div>
+            </div>
+        </div>
+        
+        <div class="tech-badge">
+            <i class="fa-solid fa-code"></i>
+            <span class="elixir">Elixir GenServer & Macros</span>
+            <span>+</span>
+            <span class="python">Python Engine</span>
+        </div>
+    </header>
+
+    <main>
+        <!-- Sidebar Controls -->
+        <div class="glass-card">
+            <!-- Loading Indicator for Controls/Entire Card -->
+            <div id="loader" class="loader-overlay">
+                <div class="spinner"></div>
+                <div class="loading-text">
+                    <span>Стартиране на симулация...</span>
+                    <span id="loader-subtext" class="loading-subtext">Извличане на данни от външно API...</span>
+                </div>
+            </div>
+
+            <div class="card-header">
+                <i class="fa-solid fa-sliders"></i>
+                <h2>Настройки на симулацията</h2>
+            </div>
+
+            <div class="form-group">
+                <label for="city-select"><i class="fa-solid fa-location-dot"></i> Изберете град</label>
+                <select id="city-select">
+                    <option value="">-- Изберете локация от списъка --</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label><i class="fa-solid fa-calendar-days"></i> Период на прогнозата</label>
+                <div class="radio-buttons" id="days-buttons">
+                    <div class="radio-btn active" data-value="1">1 Ден</div>
+                    <div class="radio-btn" data-value="7">7 Дни</div>
+                    <div class="radio-btn" data-value="30">30 Дни</div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label><i class="fa-solid fa-calculator"></i> Брой Monte Carlo симулации</label>
+                <div class="radio-buttons" id="sim-buttons">
+                    <div class="radio-btn" data-value="1000">1,000</div>
+                    <div class="radio-btn active" data-value="5000">5,000</div>
+                    <div class="radio-btn" data-value="10000">10,000</div>
+                </div>
+            </div>
+
+            <button id="simulate-btn" class="btn-primary" disabled>
+                <i class="fa-solid fa-play"></i> Стартирай симулацията
+            </button>
+
+            <div class="card-header" style="margin-top: 0.5rem;">
+                <i class="fa-solid fa-earth-europe"></i>
+                <h2>Интерактивна карта</h2>
+            </div>
+            <div id="map"></div>
+        </div>
+
+        <!-- Simulation Results Dashboard -->
+        <div class="glass-card" style="min-height: 500px;">
+            <div id="results-empty" class="empty-state">
+                <i class="fa-solid fa-chart-line"></i>
+                <h3>Няма налични данни</h3>
+                <p>Изберете град от менюто или от интерактивната карта и натиснете "Стартирай симулацията", за да видите резултатите.</p>
+            </div>
+
+            <div id="results-display" class="dashboard-grid" style="display: none;">
+                <!-- Section Header -->
+                <div class="card-header dashboard-full" style="display: flex; justify-content: space-between; align-items: center;">
+                    <div style="display: flex; align-items: center; gap: 0.75rem;">
+                        <i class="fa-solid fa-square-poll-vertical"></i>
+                        <h2 id="result-city-name" style="font-size: 1.5rem; font-weight: 700;">Град</h2>
+                    </div>
+                    <span id="result-timestamp" style="font-size: 0.8rem; color: var(--text-muted)">Преди малко</span>
+                </div>
+
+                <!-- Stats Overview Row -->
+                <div class="stat-card-row dashboard-full">
+                    <div class="stat-card">
+                        <i class="fa-solid fa-temperature-three-quarters stat-card-icon"></i>
+                        <div class="stat-card-label">Първоначална Темп.</div>
+                        <div class="stat-card-value temp-glow"><span id="stat-init-temp">0.0</span><span class="stat-card-unit">°C</span></div>
+                    </div>
+                    
+                    <div class="stat-card">
+                        <i class="fa-solid fa-droplet stat-card-icon"></i>
+                        <div class="stat-card-label">Първоначална Влаж.</div>
+                        <div class="stat-card-value humidity-glow"><span id="stat-init-hum">0</span><span class="stat-card-unit">%</span></div>
+                    </div>
+
+                    <div class="stat-card">
+                        <i class="fa-solid fa-chart-bar-trendline stat-card-icon"></i>
+                        <div class="stat-card-label">Прогнозна Ср. Темп.</div>
+                        <div class="stat-card-value temp-glow"><span id="stat-sim-temp">0.0</span><span class="stat-card-unit">°C</span></div>
+                    </div>
+
+                    <div class="stat-card">
+                        <i class="fa-solid fa-cloud-showers-water stat-card-icon"></i>
+                        <div class="stat-card-label">Ср. Вер. за Валеж</div>
+                        <div class="stat-card-value rain-glow"><span id="stat-sim-rain">0</span><span class="stat-card-unit">%</span></div>
+                    </div>
+                </div>
+
+                <!-- Temperature Graph Card -->
+                <div class="chart-wrapper">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+                        <label><i class="fa-solid fa-temperature-high"></i> Температурен Сценарий (Monte Carlo)</label>
+                        <span style="font-size: 0.75rem; color: var(--text-muted)"><i class="fa-solid fa-circle-info"></i> Показва средна ст., 10-90% диапазон и 5 случайни траектории</span>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="tempChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Rain/Humidity Chart -->
+                <div class="chart-wrapper">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+                        <label><i class="fa-solid fa-cloud-rain"></i> Вероятност за Валежи (%)</label>
+                        <span style="font-size: 0.75rem; color: var(--text-muted)"><i class="fa-solid fa-calculator"></i> Изчислена от влажността на всяка стъпка</span>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="rainChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- History panel inside results -->
+                <div class="dashboard-full" style="margin-top: 1rem; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 1.5rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                        <div class="card-header" style="border: none; padding: 0;">
+                            <i class="fa-solid fa-history"></i>
+                            <h2>История на симулациите (Сесия)</h2>
+                        </div>
+                        <button id="clear-history-btn" style="background: transparent; border: 1px solid rgba(239, 68, 68, 0.4); color: #f87171; border-radius: 8px; padding: 0.4rem 0.8rem; font-size: 0.75rem; cursor: pointer; display: flex; align-items: center; gap: 0.4rem; transition: var(--transition);">
+                            <i class="fa-solid fa-trash-can"></i> Изчисти историята
+                        </button>
+                    </div>
+                    <div class="history-list" id="history-container">
+                        <!-- History Items go here -->
+                        <div style="text-align: center; color: var(--text-muted); font-size: 0.85rem; padding: 2rem 0;">Няма минали симулации за текущата сесия.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer>
+        
+        <div>
+            <span>Технологии: <strong>Elixir OTP 28</strong>, <strong>Plug Cowboy</strong>, <strong>Python 3.10</strong></span>
+        </div>
+    </footer>
+
+    <!-- Leaflet JS Map -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        // Global variables
+        let map;
+        let citiesMeta = [];
+        let mapMarkers = {};
+        
+        let selectedCity = '';
+        let selectedDays = '1';
+        let selectedSimulations = '5000';
+        
+        let tempChartInstance = null;
+        let rainChartInstance = null;
+
+        // Document Ready
+        document.addEventListener("DOMContentLoaded", () => {
+            initApp();
+        });
+
+        async function initApp() {
+            setupUIEventListeners();
+            await initMapAndCities();
+            await refreshHistory();
+        }
+
+        function setupUIEventListeners() {
+            // City Dropdown Change
+            const citySelect = document.getElementById("city-select");
+            citySelect.addEventListener("change", (e) => {
+                selectedCity = e.target.value;
+                updateSimulateButtonState();
+                
+                if (selectedCity && mapMarkers[selectedCity]) {
+                    const marker = mapMarkers[selectedCity];
+                    map.setView(marker.getLatLng(), 8);
+                    marker.openPopup();
+                }
+            });
+
+            // Days Radio Buttons
+            const daysButtons = document.querySelectorAll("#days-buttons .radio-btn");
+            daysButtons.forEach(btn => {
+                btn.addEventListener("click", () => {
+                    daysButtons.forEach(b => b.classList.remove("active"));
+                    btn.classList.add("active");
+                    selectedDays = btn.getAttribute("data-value");
+                });
+            });
+
+            // Simulations Radio Buttons
+            const simButtons = document.querySelectorAll("#sim-buttons .radio-btn");
+            simButtons.forEach(btn => {
+                btn.addEventListener("click", () => {
+                    simButtons.forEach(b => b.classList.remove("active"));
+                    btn.classList.add("active");
+                    selectedSimulations = btn.getAttribute("data-value");
+                });
+            });
+
+            // Simulate Button
+            const simulateBtn = document.getElementById("simulate-btn");
+            simulateBtn.addEventListener("click", () => {
+                if (selectedCity) {
+                    executeSimulation(selectedCity, selectedDays, selectedSimulations);
+                }
+            });
+
+            // Clear History Button
+            const clearHistoryBtn = document.getElementById("clear-history-btn");
+            clearHistoryBtn.addEventListener("click", async () => {
+                if (confirm("Наистина ли искате да изчистите историята на симулациите?")) {
+                    try {
+                        const response = await fetch('/api/clear', { method: 'POST' });
+                        if (response.ok) {
+                            refreshHistory();
+                            document.getElementById("results-display").style.display = "none";
+                            document.getElementById("results-empty").style.display = "flex";
+                        }
+                    } catch (err) {
+                        console.error("Error clearing history:", err);
+                    }
+                }
+            });
+        }
+
+        function updateSimulateButtonState() {
+            const btn = document.getElementById("simulate-btn");
+            btn.disabled = !selectedCity;
+        }
+
+        async function initMapAndCities() {
+            // Initialize Leaflet Map centered around Bulgaria
+            map = L.map('map', {
+                center: [42.7, 25.3],
+                zoom: 7,
+                zoomControl: true
+            });
+
+            // Add Dark Theme Map tiles (CartoDB Dark Matter)
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+                subdomains: 'abcd',
+                maxZoom: 20
+            }).addTo(map);
+
+            // Fetch cities from API
+            try {
+                const response = await fetch('/api/cities');
+                if (!response.ok) throw new Error("Failed to fetch cities list.");
+                
+                citiesMeta = await response.json();
+                
+                const citySelect = document.getElementById("city-select");
+                
+                // Add cities to dropdown and map markers
+                citiesMeta.forEach(city => {
+                    // Populate Dropdown
+                    const option = document.createElement("option");
+                    option.value = city.key;
+                    
+                    const typeLabel = city.type === 'neighbor' ? ' (Столица-съсед)' : ' (Област BG)';
+                    option.textContent = city.name + typeLabel;
+                    citySelect.appendChild(option);
+
+                    // Add Custom Map Marker
+                    const markerColor = city.type === 'neighbor' ? '#a855f7' : '#6366f1';
+                    
+                    const customIcon = L.divIcon({
+                        className: 'custom-div-icon',
+                        html: `<div style="background-color: ${markerColor}; width: 14px; height: 14px; border: 2px solid white; border-radius: 50%; box-shadow: 0 0 10px ${markerColor}"></div>`,
+                        iconSize: [14, 14],
+                        iconAnchor: [7, 7]
+                    });
+
+                    const marker = L.marker([city.lat, city.lon], { icon: customIcon }).addTo(map);
+                    
+                    marker.bindPopup(`
+                        <div style="font-family: 'Inter', sans-serif;">
+                            <h3 style="margin: 0; font-size: 1rem; color: white;">${city.name}</h3>
+                            <p style="margin: 5px 0 0 0; color: #a5b4fc; font-size: 0.8rem; font-weight: 500;">
+                                ${city.type === 'neighbor' ? 'Капитал на съседна държава' : 'Областен център на България'}
+                            </p>
+                            <p style="margin: 3px 0 0 0; color: #9ca3af; font-size: 0.75rem;">
+                                Координати: ${city.lat.toFixed(3)}, ${city.lon.toFixed(3)}
+                            </p>
+                        </div>
+                    `);
+
+                    // Marker click listener
+                    marker.on('click', () => {
+                        selectedCity = city.key;
+                        citySelect.value = city.key;
+                        updateSimulateButtonState();
+                    });
+
+                    // Store marker reference
+                    mapMarkers[city.key] = marker;
+                });
+            } catch (err) {
+                console.error("Error setting up map & cities:", err);
+            }
+        }
+
+        async function refreshHistory() {
+            try {
+                const response = await fetch('/api/history');
+                if (!response.ok) throw new Error("Failed to fetch history");
+                
+                const history = await response.json();
+                const container = document.getElementById("history-container");
+                
+                if (history.length === 0) {
+                    container.innerHTML = `<div style="text-align: center; color: var(--text-muted); font-size: 0.85rem; padding: 2rem 0;">Няма минали симулации за текущата сесия.</div>`;
+                    return;
+                }
+
+                container.innerHTML = '';
+                history.forEach(item => {
+                    const el = document.createElement("div");
+                    el.className = "history-item";
+                    
+                    const timeObj = new Date(item.timestamp);
+                    const formattedTime = timeObj.toLocaleTimeString('bg-BG', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                    
+                    const bgTypeLabel = item.type === 'neighbor' ? 'Съседна столица' : 'Област';
+
+                    el.innerHTML = `
+                        <div class="history-city-info">
+                            <div class="history-city-name">${item.name} <span style="font-size: 0.7rem; font-weight: normal; color: var(--text-muted); background: rgba(255,255,255,0.05); padding: 2px 6px; border-radius: 4px; margin-left: 5px;">${bgTypeLabel}</span></div>
+                            <div class="history-city-meta">
+                                Нач: ${item.initial_temp}°C, ${item.initial_humidity}% | Симулации: ${item.simulations} | Час: ${formattedTime}
+                            </div>
+                        </div>
+                        <div class="history-results">
+                            <div class="history-temp">${item.summary.average_temp}°C</div>
+                            <div class="history-rain">Вероятност валеж: ${item.summary.rain_probability}% (${item.days}д)</div>
+                        </div>
+                    `;
+
+                    el.addEventListener("click", () => {
+                        renderSimulationResults(item);
+                        // Center on map
+                        if (mapMarkers[item.city]) {
+                            map.setView(mapMarkers[item.city].getLatLng(), 8);
+                            mapMarkers[item.city].openPopup();
+                        }
+                    });
+
+                    container.appendChild(el);
+                });
+            } catch (err) {
+                console.error("Error loading history:", err);
+            }
+        }
+
+        async function executeSimulation(cityKey, days, simulations) {
+            const loader = document.getElementById("loader");
+            const loaderSubtext = document.getElementById("loader-subtext");
+            
+            loader.classList.add("active");
+            loaderSubtext.textContent = "Извличане на данни от метеорологично API...";
+
+            try {
+                // Step 1: Call API simulation endpoint
+                loaderSubtext.textContent = "Извършване на Monte Carlo статистически симулации...";
+                
+                const response = await fetch(`/api/simulate?city=${cityKey}&days=${days}&simulations=${simulations}`);
+                if (!response.ok) {
+                    const errPayload = await response.json();
+                    throw new Error(errPayload.message || "Грешка при изпълнение на симулацията.");
+                }
+
+                const resultPayload = await response.json();
+                
+                // Step 2: Render results
+                renderSimulationResults(resultPayload.data);
+                
+                // Step 3: Refresh History list
+                await refreshHistory();
+
+            } catch (err) {
+                alert(`Грешка: ${err.message}`);
+                console.error("Simulation error:", err);
+            } finally {
+                loader.classList.remove("active");
+            }
+        }
+
+        function renderSimulationResults(data) {
+            // Unhide display, hide empty state
+            document.getElementById("results-empty").style.display = "none";
+            document.getElementById("results-display").style.display = "grid";
+
+            // Set Header and Labels
+            document.getElementById("result-city-name").textContent = data.name;
+            
+            const date = new Date(data.timestamp);
+            document.getElementById("result-timestamp").textContent = `Симулирано в ${date.toLocaleTimeString('bg-BG')}`;
+
+            // Statistics Values
+            document.getElementById("stat-init-temp").textContent = data.initial_temp.toFixed(1);
+            document.getElementById("stat-init-hum").textContent = Math.round(data.initial_humidity);
+            document.getElementById("stat-sim-temp").textContent = data.summary.average_temp.toFixed(1);
+            document.getElementById("stat-sim-rain").textContent = Math.round(data.summary.rain_probability);
+
+            // Populate Charts
+            updateCharts(data);
+        }
+
+        function updateCharts(data) {
+            const labels = data.forecast.map(f => `Ден ${f.day}`);
+            
+            // Extract temperature details
+            const avgTemps = data.forecast.map(f => f.average_temp);
+            const minTemps = data.forecast.map(f => f.min_temp);
+            const maxTemps = data.forecast.map(f => f.max_temp);
+            const rainProbs = data.forecast.map(f => f.rain_probability);
+
+            // --- TEMPERATURE CHART ---
+            if (tempChartInstance) {
+                tempChartInstance.destroy();
+            }
+
+            const tempCtx = document.getElementById('tempChart').getContext('2d');
+            
+            // Build datasets:
+            // 1. Mean (bold line)
+            // 2. Bounds (area filling)
+            // 3. Sample paths (thin spaghetti lines)
+            const tempDatasets = [
+                {
+                    label: 'Ср. прогнозна темп.',
+                    data: avgTemps,
+                    borderColor: '#6366f1',
+                    backgroundColor: 'rgba(99, 102, 241, 0.05)',
+                    borderWidth: 3,
+                    fill: false,
+                    tension: 0.3,
+                    z: 5
+                },
+                {
+                    label: 'Горна граница (90th%)',
+                    data: maxTemps,
+                    borderColor: 'rgba(239, 68, 68, 0.4)',
+                    borderWidth: 1,
+                    borderDash: [5, 5],
+                    fill: '+1', // Fill to next dataset (minTemp)
+                    backgroundColor: 'rgba(99, 102, 241, 0.06)',
+                    tension: 0.3,
+                    pointRadius: 0,
+                    z: 2
+                },
+                {
+                    label: 'Долна граница (10th%)',
+                    data: minTemps,
+                    borderColor: 'rgba(59, 130, 246, 0.4)',
+                    borderWidth: 1,
+                    borderDash: [5, 5],
+                    fill: false,
+                    tension: 0.3,
+                    pointRadius: 0,
+                    z: 2
+                }
+            ];
+
+            // Add sample paths (spaghetti) if they exist
+            if (data.sample_paths && data.sample_paths.length > 0) {
+                data.sample_paths.forEach((path, idx) => {
+                    tempDatasets.push({
+                        label: `Симулация #${path.run_id}`,
+                        data: path.temps,
+                        borderColor: `rgba(156, 163, 175, 0.15)`,
+                        borderWidth: 1,
+                        tension: 0.3,
+                        pointRadius: 0,
+                        fill: false,
+                        z: 1
+                    });
+                });
+            }
+
+            tempChartInstance = new Chart(tempCtx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: tempDatasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            labels: {
+                                color: '#9ca3af',
+                                font: { size: 10 },
+                                filter: function(item) {
+                                    // Hide individual simulation labels from legend to keep it clean
+                                    return !item.text.includes('Симулация');
+                                }
+                            }
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: 'rgba(255, 255, 255, 0.04)' },
+                            ticks: { color: '#9ca3af' }
+                        },
+                        y: {
+                            grid: { color: 'rgba(255, 255, 255, 0.04)' },
+                            ticks: { color: '#9ca3af' },
+                            title: {
+                                display: true,
+                                text: 'Температура (°C)',
+                                color: '#9ca3af'
+                            }
+                        }
+                    }
+                }
+            });
+
+            // --- RAIN PROBABILITY CHART ---
+            if (rainChartInstance) {
+                rainChartInstance.destroy();
+            }
+
+            const rainCtx = document.getElementById('rainChart').getContext('2d');
+            
+            // Build gold-emerald gradient
+            const gradient = rainCtx.createLinearGradient(0, 0, 0, 300);
+            gradient.addColorStop(0, 'rgba(52, 211, 153, 0.8)');   // Emerald
+            gradient.addColorStop(1, 'rgba(99, 102, 241, 0.2)');   // Indigo
+
+            rainChartInstance = new Chart(rainCtx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Вероятност за валеж (%)',
+                        data: rainProbs,
+                        backgroundColor: gradient,
+                        borderColor: '#34d399',
+                        borderWidth: 1.5,
+                        borderRadius: 8,
+                        barPercentage: 0.6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: 'rgba(255, 255, 255, 0.04)' },
+                            ticks: { color: '#9ca3af' }
+                        },
+                        y: {
+                            grid: { color: 'rgba(255, 255, 255, 0.04)' },
+                            ticks: { color: '#9ca3af' },
+                            min: 0,
+                            max: 100,
+                            title: {
+                                display: true,
+                                text: 'Вероятност (%)',
+                                color: '#9ca3af'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
